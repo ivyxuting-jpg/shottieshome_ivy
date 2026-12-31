@@ -10,8 +10,21 @@
   var title = document.body.dataset.videoCollection === 'interviews' ? '采访视频' : '舞台视频';
   var collection = document.body.dataset.videoCollection || 'stages';
   var store = window.ShottiesStore;
+  var host = location.hostname;
+  var localAuthoring = location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
   var activeFetch = new WeakMap();
   var saveTimer = null;
+
+  // 只有本地作者且处于编辑预览状态时，标题/推荐理由才可编辑；线上访客版始终保持只读
+  function canEditFields() {
+    return localAuthoring && document.body.classList.contains('is-editing');
+  }
+
+  function syncEditable(el) {
+    if (!el) return;
+    if (canEditFields()) el.setAttribute('contenteditable', 'true');
+    else el.removeAttribute('contenteditable');
+  }
 
   function setStatus(message, tone) {
     if (!status) return;
@@ -52,6 +65,7 @@
 
   function persist(showStatus) {
     if (!store) return true;
+    if (!localAuthoring) return true;
     var data = collect();
     data.savedAt = new Date().toISOString();
     var ok = store.write(collection, data);
@@ -324,8 +338,8 @@
     card.appendChild(media);
     card.appendChild(body);
 
-    heading.setAttribute('contenteditable', 'true');
-    reason.setAttribute('contenteditable', 'true');
+    syncEditable(heading);
+    syncEditable(reason);
     linkInput.addEventListener('change', function () { fetchCover(card); });
     linkInput.addEventListener('paste', function () {
       window.setTimeout(function () {
@@ -348,11 +362,12 @@
   function enhanceCard(card) {
     var heading = card.querySelector('.video-title');
     var reason = card.querySelector('.video-reason');
-    if (heading) heading.setAttribute('contenteditable', 'true');
-    if (reason) reason.setAttribute('contenteditable', 'true');
+    syncEditable(heading);
+    syncEditable(reason);
   }
 
   function addCard() {
+    if (!localAuthoring) return;
     var card = createCard();
     list.appendChild(card);
     refreshEmpty();
